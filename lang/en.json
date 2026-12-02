@@ -170,5 +170,10 @@
     "Foto rusak atau tidak bisa dibaca.": "The photo is damaged or cannot be read.",
     "Penyimpanan foto tidak bisa dihubungi. Coba lagi sebentar lagi.": "Photo storage cannot be reached. Try again in a moment.",
     "Foto gagal disimpan (kode :status). Coba lagi atau hubungi pengelola.": "The photo could not be saved (code :status). Try again or contact the site manager.",
-    "Penyimpanan foto belum dikonfigurasi.": "Photo storage is not configured yet."
+    "Penyimpanan foto belum dikonfigurasi.": "Photo storage is not configured yet.",
+    "Server ini tidak bisa memperkecil foto. Unggah lewat halaman admin dengan JavaScript aktif.": "This server cannot resize photos. Upload from the admin page with JavaScript enabled.",
+    "Foto belum diperkecil di browser. Muat ulang halaman admin lalu coba lagi.": "The photo was not resized in the browser. Reload the admin page and try again.",
+    "Foto terlalu kecil.": "The photo is too small.",
+    "Thumbnail tidak cocok dengan fotonya. Muat ulang halaman admin lalu coba lagi.": "The thumbnail does not match the photo. Reload the admin page and try again.",
+    "Foto harus berupa JPG yang sudah diproses halaman admin.": "The photo must be a JPG prepared by the admin page."
 }

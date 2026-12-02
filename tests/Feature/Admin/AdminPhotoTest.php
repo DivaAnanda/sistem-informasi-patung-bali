@@ -35,6 +35,19 @@ class AdminPhotoTest extends AdminTestCase
             ->assertJsonCount(1, 'photos');
     }
 
+    public function test_admin_page_can_send_its_own_thumbnail(): void
+    {
+        Http::fake(['*' => Http::response('', 200)]);
+        $statue = $this->statue();
+
+        $this->logIn()
+            ->postJson('/admin/patung/'.$statue->id.'/foto', ['photo' => $this->jpeg(), 'thumbnail' => $this->jpeg(600, 400)])
+            ->assertOk()
+            ->assertJsonCount(1, 'photos');
+
+        $this->assertCount(2, Http::recorded());
+    }
+
     public function test_unusable_files_come_back_as_a_form_error(): void
     {
         Http::fake();
@@ -84,9 +97,9 @@ class AdminPhotoTest extends AdminTestCase
         Http::assertNothingSent();
     }
 
-    private function jpeg(): UploadedFile
+    private function jpeg(int $width = 900, int $height = 600): UploadedFile
     {
-        $image = imagecreatetruecolor(900, 600);
+        $image = imagecreatetruecolor($width, $height);
         ob_start();
         imagejpeg($image);
 

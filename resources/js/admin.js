@@ -13,10 +13,13 @@ const TILE_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
 const ATTRIBUTION = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
 const PRECISION = 7;
 
-// Phone photos are resized before upload so the request stays far below the hosting body limit;
-// the server still makes the final 1280 px version.
-const UPLOAD_MAX_SIDE = 2400;
-const UPLOAD_QUALITY = 0.9;
+// The browser makes both JPEGs the site serves (the server may have no image library). Re-encoding through
+// a canvas also drops EXIF, GPS included; the server strips metadata again in case this step is bypassed.
+const FULL_SIZE = 1280;
+const THUMB_WIDTH = 640;
+const FULL_QUALITY = 0.85;
+const THUMB_QUALITY = 0.72;
+const MIN_SIDE = 300;
 
 function initLocationPicker(element) {
     const latInput = document.getElementById(element.dataset.latInput);
@@ -61,25 +64,58 @@ function initLocationPicker(element) {
     }));
 }
 
-async function shrink(file) {
-    if (!/^image\/(jpeg|png|webp)$/.test(file.type)) {
-        return file;
+function encode(bitmap, width, height, quality) {
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const context = canvas.getContext('2d');
+    // Transparent PNG/WebP areas become white instead of black once flattened to JPEG.
+    context.fillStyle = '#ffffff';
+    context.fillRect(0, 0, width, height);
+    context.drawImage(bitmap, 0, 0, width, height);
+
+    return new Promise((resolve, reject) => canvas.toBlob(
+        (blob) => (blob ? resolve(blob) : reject(new Error('encode'))),
+        'image/jpeg',
+        quality,
+    ));
+}
+
+class PhotoProblem extends Error {}
+
+/**
+ * Returns the full-size photo and thumbnail, or null when the browser cannot read the file (for example
+ * HEIC outside Safari); the original is then sent as-is and the server decides.
+ */
+async function prepare(file) {
+    let bitmap;
+    try {
+        bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
+    } catch {
+        return null;
     }
 
-    const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
-    const scale = Math.min(1, UPLOAD_MAX_SIDE / Math.max(bitmap.width, bitmap.height));
-    const canvas = document.createElement('canvas');
-    canvas.width = Math.round(bitmap.width * scale);
-    canvas.height = Math.round(bitmap.height * scale);
-    const context = canvas.getContext('2d');
-    context.fillStyle = '#ffffff';
-    context.fillRect(0, 0, canvas.width, canvas.height);
-    context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-    bitmap.close();
+    try {
+        const { width, height } = bitmap;
+        if (Math.min(width, height) < MIN_SIDE) {
+            throw new PhotoProblem(`foto terlalu kecil (sisi terpendek minimal ${MIN_SIDE} piksel)`);
+        }
 
-    const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', UPLOAD_QUALITY));
+        const fullScale = Math.min(1, FULL_SIZE / Math.max(width, height));
+        const thumbScale = Math.min(1, THUMB_WIDTH / width);
+        const name = file.name.replace(/\.\w+$/, '') + '.jpg';
+        const [full, thumb] = await Promise.all([
+            encode(bitmap, Math.round(width * fullScale), Math.round(height * fullScale), FULL_QUALITY),
+            encode(bitmap, Math.round(width * thumbScale), Math.round(height * thumbScale), THUMB_QUALITY),
+        ]);
 
-    return blob ? new File([blob], file.name.replace(/\.\w+$/, '') + '.jpg', { type: 'image/jpeg' }) : file;
+        return {
+            photo: new File([full], name, { type: 'image/jpeg' }),
+            thumbnail: new File([thumb], name, { type: 'image/jpeg' }),
+        };
+    } finally {
+        bitmap.close();
+    }
 }
 
 function initPhotoUpload(form) {
@@ -104,7 +140,17 @@ function initPhotoUpload(form) {
         for (const [index, file] of files.entries()) {
             progress.textContent = `Mengunggah ${index + 1} dari ${files.length}: ${file.name}`;
             const body = new FormData();
-            body.append('photo', await shrink(file).catch(() => file));
+
+            try {
+                const prepared = await prepare(file);
+                body.append('photo', prepared ? prepared.photo : file);
+                if (prepared) {
+                    body.append('thumbnail', prepared.thumbnail);
+                }
+            } catch (error) {
+                failures.push(`${file.name}: ${error instanceof PhotoProblem ? error.message : 'gagal diproses di browser'}`);
+                continue;
+            }
 
             try {
                 const response = await fetch(form.action, {

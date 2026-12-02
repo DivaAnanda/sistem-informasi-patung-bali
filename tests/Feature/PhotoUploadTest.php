@@ -102,6 +102,49 @@ class PhotoUploadTest extends TestCase
         app(StatuePhotoUploader::class)->upload($this->statue(), $this->jpeg(800, 600, orientation: 1));
     }
 
+    public function test_browser_prepared_photos_are_stored_without_gd_and_lose_their_metadata(): void
+    {
+        Http::fake(['*' => Http::response('', 200)]);
+
+        app(StatuePhotoUploader::class)->upload(
+            $this->statue(),
+            $this->jpeg(1280, 960, orientation: 1),
+            $this->jpeg(640, 480, orientation: 1, name: 'thumb.jpg'),
+        );
+
+        $requests = Http::recorded()->map(fn (array $pair) => $pair[0]);
+        $full = $requests->first(fn (Request $r) => ! str_contains($r->url(), '/thumbs/'));
+        $thumb = $requests->first(fn (Request $r) => str_contains($r->url(), '/thumbs/'));
+
+        $this->assertSame([1280, 960], $this->dimensions($full->body()));
+        $this->assertSame([640, 480], $this->dimensions($thumb->body()));
+        foreach ([$full, $thumb] as $request) {
+            $this->assertStringNotContainsString('Exif', $request->body());
+        }
+    }
+
+    public function test_prepared_photos_must_be_small_jpegs_with_a_matching_thumbnail(): void
+    {
+        Http::fake();
+        $uploader = app(StatuePhotoUploader::class);
+        $cases = [
+            'not resized' => [$this->jpeg(3000, 2000, orientation: 1), $this->jpeg(640, 427, orientation: 1)],
+            'wrong ratio' => [$this->jpeg(1280, 960, orientation: 1), $this->jpeg(640, 200, orientation: 1)],
+            'not a jpeg' => [UploadedFile::fake()->image('a.png', 800, 600), $this->jpeg(640, 480, orientation: 1)],
+        ];
+
+        foreach ($cases as $label => [$photo, $thumbnail]) {
+            try {
+                $uploader->upload($this->statue(), $photo, $thumbnail);
+                $this->fail("{$label} should be rejected");
+            } catch (InvalidPhoto) {
+                $this->addToAssertionCount(1);
+            }
+        }
+
+        Http::assertNothingSent();
+    }
+
     public function test_storage_keys_resolve_to_public_urls_and_static_files_stay_local(): void
     {
         $this->assertSame(self::PUBLIC_URL.'/uploads/101/abc.jpg', StatuePhotos::url('uploads/101/abc.jpg'));
@@ -111,7 +154,8 @@ class PhotoUploadTest extends TestCase
 
     private function statue(): Statue
     {
-        return Statue::factory()->create(['regency_id' => Regency::query()->value('id'), 'source_no' => 101]);
+        return Statue::query()->firstWhere('source_no', 101)
+            ?? Statue::factory()->create(['regency_id' => Regency::query()->value('id'), 'source_no' => 101]);
     }
 
     /**
@@ -127,7 +171,7 @@ class PhotoUploadTest extends TestCase
     /**
      * A JPEG with an APP1 Exif segment carrying only the orientation tag, built by hand because GD cannot write EXIF.
      */
-    private function jpeg(int $width, int $height, int $orientation): UploadedFile
+    private function jpeg(int $width, int $height, int $orientation, string $name = 'foto.jpg'): UploadedFile
     {
         $image = imagecreatetruecolor($width, $height);
         imagefilledrectangle($image, 0, 0, intdiv($width, 2), $height, imagecolorallocate($image, 200, 40, 40));
@@ -139,6 +183,6 @@ class PhotoUploadTest extends TestCase
         $payload = "Exif\0\0".$tiff;
         $app1 = "\xFF\xE1".pack('n', strlen($payload) + 2).$payload;
 
-        return UploadedFile::fake()->createWithContent('foto.jpg', substr($plain, 0, 2).$app1.substr($plain, 2));
+        return UploadedFile::fake()->createWithContent($name, substr($plain, 0, 2).$app1.substr($plain, 2));
     }
 }

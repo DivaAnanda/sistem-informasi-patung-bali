@@ -27,6 +27,10 @@ final class PhotoProcessor
      */
     public function process(string $path): array
     {
+        if (! function_exists('imagecreatetruecolor')) {
+            throw new InvalidPhoto(__('Server ini tidak bisa memperkecil foto. Unggah lewat halaman admin dengan JavaScript aktif.'));
+        }
+
         $image = $this->load($path);
 
         try {

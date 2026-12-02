@@ -18,15 +18,26 @@ class StatuePhotoController extends Controller
 {
     private const MAX_UPLOAD_KB = 20480;
 
+    private const MAX_THUMBNAIL_KB = 2048;
+
     public function store(Request $request, Statue $adminStatue, StatuePhotoUploader $uploader): RedirectResponse|JsonResponse
     {
         $request->validate(
-            ['photo' => ['required', 'file', 'max:'.self::MAX_UPLOAD_KB]],
-            ['photo.required' => 'Pilih foto dulu.', 'photo.max' => 'Ukuran foto maksimal 20 MB.', 'photo.file' => 'Unggahan foto gagal.'],
+            [
+                'photo' => ['required', 'file', 'max:'.self::MAX_UPLOAD_KB],
+                'thumbnail' => ['nullable', 'file', 'max:'.self::MAX_THUMBNAIL_KB],
+            ],
+            [
+                'photo.required' => 'Pilih foto dulu.',
+                'photo.max' => 'Ukuran foto maksimal 20 MB.',
+                'photo.file' => 'Unggahan foto gagal.',
+                'thumbnail.max' => 'Thumbnail terlalu besar.',
+                'thumbnail.file' => 'Unggahan thumbnail gagal.',
+            ],
         );
 
         try {
-            $key = $uploader->upload($adminStatue, $request->file('photo'));
+            $key = $uploader->upload($adminStatue, $request->file('photo'), $request->file('thumbnail'));
         } catch (InvalidPhoto|PhotoStorageException $e) {
             throw ValidationException::withMessages(['photo' => $e->getMessage()]);
         }
