@@ -105,7 +105,8 @@ Tes `TranslationCoverageTest` gagal kalau ada teks baru yang belum diterjemahkan
 
 ## Hosting dan cache
 
-Image Docker yang sama (`Dockerfile.vercel`) berjalan di Google Cloud Run (sebelumnya Vercel); panduannya ada di
+Image Docker yang sama (`Dockerfile.vercel`) berjalan di Google Cloud Run (sebelumnya Vercel). Proyek Vercel kini hanya mengalihkan alamat lama
+`sistem-informasi-patung-bali.vercel.app` ke `patung-bali.web.app` (lihat `vercel.json`) tanpa menjalankan server. Panduan Cloud Run ada di
 [docs/deploy-cloud-run.md](docs/deploy-cloud-run.md). Supaya server tidak terus terbangun:
 
 - File `public/build` di-cache selamanya, foto dan video seminggu di browser dan sebulan di CDN (lihat `Caddyfile`).
