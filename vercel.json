@@ -3,8 +3,9 @@
   "framework": null,
   "installCommand": "",
   "buildCommand": "",
-  "outputDirectory": "public",
+  "outputDirectory": "vercel-redirect",
   "redirects": [
-    { "source": "/:path*", "destination": "https://patung-bali.web.app/:path*", "permanent": false }
+    { "source": "/", "destination": "https://patung-bali.web.app/", "permanent": false },
+    { "source": "/:path+", "destination": "https://patung-bali.web.app/:path+", "permanent": false }
   ]
 }
