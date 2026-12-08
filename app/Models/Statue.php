@@ -102,11 +102,12 @@ class Statue extends Model
     protected function filter(Builder $query, array $filters): void
     {
         $query
+            // lower() on both sides: Postgres LIKE is case-sensitive, unlike the SQLite used locally and in tests.
             ->when($filters['q'] ?? null, fn (Builder $query, string $term) => $query->where(
                 fn (Builder $query) => $query
-                    ->where('name', 'like', "%{$term}%")
-                    ->orWhere('district', 'like', "%{$term}%")
-                    ->orWhere('village', 'like', "%{$term}%")
+                    ->whereRaw('lower(name) like ?', ['%'.mb_strtolower($term).'%'])
+                    ->orWhereRaw('lower(district) like ?', ['%'.mb_strtolower($term).'%'])
+                    ->orWhereRaw('lower(village) like ?', ['%'.mb_strtolower($term).'%'])
             ))
             ->when($filters['kabupaten'] ?? null, fn (Builder $query, string $slug) => $query->whereRelation('regency', 'slug', $slug))
             ->when($filters['tema'] ?? null, fn (Builder $query, string $slug) => $query->whereRelation('themes', 'slug', $slug))
